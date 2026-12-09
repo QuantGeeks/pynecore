@@ -1,13 +1,16 @@
 name: qg-gates
 on:
-  pull_request: { branches: [qg/main] }
+  pull_request: { branches: [qg/main], types: [opened, synchronize, reopened, ready_for_review] }
   push: { branches: [qg/main] }
   workflow_dispatch:
+concurrency: { group: "${{ github.workflow }}-${{ github.ref }}", cancel-in-progress: "${{ github.event_name == 'pull_request' }}" }
 permissions: { contents: read }
 env: { PYNE_SAVE_SCRIPT_TOML: "0" }
 jobs:
   gates:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0, persist-credentials: false }
@@ -18,7 +21,9 @@ jobs:
       - run: uv venv .base --python 3.12 && uv pip install --python .base 'pynesys-pynecore @ git+https://github.com/PyneSys/pynecore@v6.10.10'
       - run: cd "$RUNNER_TEMP" && bash "$GITHUB_WORKSPACE/qg/gates/run_all.sh" --fork-python "$GITHUB_WORKSPACE/.venv/bin/python" --upstream-python "$GITHUB_WORKSPACE/.base/bin/python"
   gates-negative:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0, persist-credentials: false }

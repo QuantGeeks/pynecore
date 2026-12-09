@@ -1,19 +1,25 @@
 name: qg-ci
 on:
-  pull_request: { branches: [qg/main] }
+  pull_request: { branches: [qg/main], types: [opened, synchronize, reopened, ready_for_review] }
   push: { branches: [qg/main] }
   workflow_dispatch:
+concurrency: { group: "${{ github.workflow }}-${{ github.ref }}", cancel-in-progress: "${{ github.event_name == 'pull_request' }}" }
 permissions: { contents: read }
 env: { PYNE_SAVE_SCRIPT_TOML: "0", _TYPER_FORCE_DISABLE_TERMINAL: "1" } # typer forces styled help when GITHUB_ACTIONS is set; upstream's test_015 asserts the plain "--live" token (the third external run stopped here, 2026-10-31)
 jobs:
   tests:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0, persist-credentials: false }
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with: { python-version: "3.12" }
       - run: pipx install uv==0.8.24
-      - run: uv venv .venv --python 3.12 && uv pip install --python .venv -e '.[dev,cli]' httpx
+      # typer 0.29 (2026-11-09) removed typer._types, which upstream's src/pynecore/cli/pluggable.py imports
+      # (TyperChoice): every collection failed. Held below 0.29 here until upstream moves; consumers install from
+      # their own lock files and are unaffected.
+      - run: uv venv .venv --python 3.12 && uv pip install --python .venv -e '.[dev,cli]' httpx 'typer<0.29'
       - run: .venv/bin/python -m pytest tests qg/tests
       - run: .venv/bin/python -I qg/tools/check_fork_md.py --repo . --base v6.10.10
