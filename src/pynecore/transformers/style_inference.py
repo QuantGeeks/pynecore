@@ -468,8 +468,9 @@ class _Analysis:
         if isinstance(s, (ast.Break, ast.Continue)):
             return [type(s).__name__.lower()]
         if isinstance(s, ast.Return):
-            if fn is self.entry:
-                return ['return']
+            # an early return skips what follows it: only in a pure helper is that nothing but the value returned
+            if fn is self.entry or fn is self.module_scope or not fn.pure:
+                return ['an early return']
             return self.expr_offenders(s.value, fn) if s.value is not None else []
         if isinstance(s, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
             targets = s.targets if isinstance(s, ast.Assign) else [s.target]

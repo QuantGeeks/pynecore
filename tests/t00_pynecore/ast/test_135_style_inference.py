@@ -254,3 +254,26 @@ def __test_a_returned_value_of_the_entry_is_compute__():
 def __test_a_width_moved_by_a_constant_is_affine_or_direct__(expr):
     v = _one(f'line.new(bar_index, close, bar_index + 1, close, width={expr})', 'w')
     assert v.verdict == 'STYLE' and v.mode <= Mode.AFFINE
+
+
+def __test_an_early_return_skipping_a_drawing_is_compute__():
+    v = _one('''
+def maybe(k):
+    if k:
+        return 0
+    line.new(bar_index, close, bar_index + 1, close)
+    return 1
+maybe(flag)
+''', 'flag')
+    assert v.verdict == 'COMPUTE'
+
+
+def __test_an_early_return_in_a_pure_helper_is_a_choice__():
+    v = _one('''
+def pick(x):
+    if x == "XS":
+        return size.small
+    return size.normal
+label.new(bar_index, close, "a", size=pick(s))
+''', 's')
+    assert v.verdict == 'STYLE' and v.mode == Mode.MAPPED
